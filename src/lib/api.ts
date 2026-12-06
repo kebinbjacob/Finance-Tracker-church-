@@ -13,7 +13,7 @@ async function getChurchId(): Promise<string> {
   const metaChurchId = sessionData.session?.user?.user_metadata?.church_id as string | undefined;
   if (metaChurchId && metaChurchId !== 'default') return metaChurchId;
 
-  const { data } = await supabase.from('churches').select('id').limit(1).single();
+  const { data } = await supabase.from('churches').select('id').limit(1).maybeSingle();
   if (data?.id) return data.id;
   throw new Error('No church configured in Supabase. Please run the SQL migration first.');
 }
@@ -26,7 +26,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   // Church Configuration
   if (cleanPath === '/church' && method === 'GET') {
-    const { data, error } = await supabase.from('churches').select('*').limit(1).single();
+    const { data, error } = await supabase.from('churches').select('*').limit(1).maybeSingle();
     if (error) throw new Error(error.message);
     return { church: data } as T;
   }
