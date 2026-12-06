@@ -22,6 +22,20 @@ app.use(helmet());
 app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }));
 app.use(express.json({ limit: '5mb' }));
 
+let initialized = false;
+async function ensureInitialized() {
+  if (!initialized) {
+    await initDatabase();
+    await seedDevelopmentData();
+    initialized = true;
+  }
+}
+
+app.use(async (_req: Request, _res: Response, next: NextFunction) => {
+  await ensureInitialized();
+  next();
+});
+
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'church-finance-api', timestamp: new Date().toISOString() });
 });
@@ -43,14 +57,17 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 async function start() {
-  await initDatabase();
-  await seedDevelopmentData();
+  await ensureInitialized();
   app.listen(PORT, () => {
     console.log(`Church Finance API running on http://localhost:${PORT}`);
   });
 }
 
-start().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;
