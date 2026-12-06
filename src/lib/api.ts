@@ -197,5 +197,73 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { entries: data || [] } as T;
   }
 
+  if (cleanPath === '/ledger/accounts/transfer' && method === 'POST') {
+    const { from_account_id, to_account_id, amount } = body;
+    const { data: fromAcc } = await supabase.from('financial_accounts').select('current_balance').eq('id', from_account_id).single();
+    const { data: toAcc } = await supabase.from('financial_accounts').select('current_balance').eq('id', to_account_id).single();
+    await supabase.from('financial_accounts').update({ current_balance: Number(fromAcc?.current_balance || 0) - Number(amount) }).eq('id', from_account_id);
+    await supabase.from('financial_accounts').update({ current_balance: Number(toAcc?.current_balance || 0) + Number(amount) }).eq('id', to_account_id);
+    return { message: 'Transfer completed' } as T;
+  }
+
+  // Tithe
+  if (cleanPath === '/tithe/dashboard') {
+    const churchId = await getChurchId();
+    const { count: totalFamilies } = await supabase.from('families').select('id', { count: 'exact', head: true }).eq('church_id', churchId).eq('status', 'active');
+    return {
+      totalCollectedThisMonth: '0.00',
+      totalFamilies: totalFamilies || 0,
+      familiesWithPayments: 0,
+      familiesWithoutPayments: totalFamilies || 0,
+      partialPayments: 0,
+    } as T;
+  }
+
+  if (cleanPath === '/tithe/register') {
+    const churchId = await getChurchId();
+    const year = Number(params.get('year')) || new Date().getFullYear();
+    const { data: periods } = await supabase.from('tithe_periods').select('*').eq('church_id', churchId).eq('year', year).order('month');
+    const { data: families } = await supabase.from('families').select('id, family_code, family_name, head_name').eq('church_id', churchId).eq('status', 'active').order('family_code');
+    const rows = (families || []).map((f) => ({
+      ...f,
+      months: (periods || []).map((p) => ({ tithe_period_id: p.id, month: p.month, status: 'pending', amount: '0.00' })),
+    }));
+    return { year, periods: periods || [], rows } as T;
+  }
+
+  // Offerings
+  if (cleanPath === '/offerings' && method === 'GET') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('offering_sessions').select('*, offering_collections(*)').eq('church_id', churchId).order('offering_date', { ascending: false });
+    const offerings = (data || []).map((o: Record<string, unknown>) => {
+      const col = Array.isArray(o.offering_collections) ? o.offering_collections[0] : o.offering_collections;
+      return { ...o, total_amount: (col as { total_amount?: string } | null)?.total_amount || '0.00' };
+    });
+    return { offerings } as T;
+  }
+
+  // Donations & Income Register
+  if (cleanPath === '/donations' && method === 'GET') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('income_transactions').select('*').eq('church_id', churchId).eq('source_type', 'donation').order('transaction_date', { ascending: false });
+    return { donations: data || [] } as T;
+  }
+
+  if (cleanPath === '/donations/income-register') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('income_transactions').select('*').eq('church_id', churchId).order('transaction_date', { ascending: false });
+    return { income: data || [] } as T;
+  }
+
+  // Expenses
+  if (cleanPath === '/expenses' && method === 'GET') {
+    const churchId = await getChurchId();
+    let q = supabase.from('expenses').select('*').eq('church_id', churchId).order('expense_date', { ascending: false });
+    const status = params.get('status');
+    if (status && status !== 'all') q = q.eq('status', status);
+    const { data } = await q;
+    return { expenses: data || [] } as T;
+  }
+
   throw new Error(`Unsupported endpoint in Supabase mode: ${method} ${cleanPath}`);
 }
