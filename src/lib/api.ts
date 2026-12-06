@@ -1,34 +1,201 @@
-const TOKEN_KEY = 'cfms_token';
+import { supabase } from './supabase';
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return null;
 }
 
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
+export function setToken(_token: string): void {}
 
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+export function clearToken(): void {}
+
+async function getChurchId(): Promise<string> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const metaChurchId = sessionData.session?.user?.user_metadata?.church_id as string | undefined;
+  if (metaChurchId && metaChurchId !== 'default') return metaChurchId;
+
+  const { data } = await supabase.from('churches').select('id').limit(1).single();
+  if (data?.id) return data.id;
+  throw new Error('No church configured in Supabase. Please run the SQL migration first.');
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> | undefined),
-  };
+  const method = (options.method || 'GET').toUpperCase();
+  const body = options.body ? JSON.parse(String(options.body)) : {};
+  const [cleanPath, queryString] = path.split('?');
+  const params = new URLSearchParams(queryString || '');
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  // Church Configuration
+  if (cleanPath === '/church' && method === 'GET') {
+    const { data, error } = await supabase.from('churches').select('*').limit(1).single();
+    if (error) throw new Error(error.message);
+    return { church: data } as T;
   }
 
-  const res = await fetch(`/api${path}`, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed with status ${res.status}`);
+  if (cleanPath === '/church' && method === 'PUT') {
+    const churchId = await getChurchId();
+    const { data, error } = await supabase
+      .from('churches')
+      .update({ ...body, updated_at: new Date().toISOString() })
+      .eq('id', churchId)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { church: data } as T;
   }
 
-  return data as T;
+  if (cleanPath === '/church/categories') {
+    const churchId = await getChurchId();
+    const [ic, ec, f, fa] = await Promise.all([
+      supabase.from('income_categories').select('*').eq('church_id', churchId).order('name'),
+      supabase.from('expense_categories').select('*').eq('church_id', churchId).order('name'),
+      supabase.from('funds').select('*').eq('church_id', churchId).order('name'),
+      supabase.from('financial_accounts').select('*').eq('church_id', churchId).order('name'),
+    ]);
+    return {
+      incomeCategories: ic.data || [],
+      expenseCategories: ec.data || [],
+      funds: f.data || [],
+      accounts: fa.data || [],
+    } as T;
+  }
+
+  // Families & Members
+  if (cleanPath === '/families' && method === 'GET') {
+    const churchId = await getChurchId();
+    let q = supabase.from('families').select('*, members(id)').eq('church_id', churchId).order('family_code');
+    const status = params.get('status');
+    if (status === 'active' || status === 'inactive') q = q.eq('status', status);
+    const search = params.get('q')?.trim().toLowerCase();
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    let rows = (data || []).map((f: Record<string, unknown>) => ({
+      ...f,
+      member_count: Array.isArray(f.members) ? f.members.length : 0,
+    }));
+    if (search) {
+      rows = rows.filter(
+        (r: Record<string, unknown>) =>
+          String(r.family_code).toLowerCase().includes(search) ||
+          String(r.family_name).toLowerCase().includes(search) ||
+          String(r.head_name).toLowerCase().includes(search)
+      );
+    }
+    return { families: rows } as T;
+  }
+
+  if (cleanPath === '/families' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { count } = await supabase.from('families').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
+    const familyCode = `FAM-${String((count || 0) + 1).padStart(4, '0')}`;
+    const { members, ...famData } = body;
+    const { data: fam, error } = await supabase
+      .from('families')
+      .insert({ ...famData, church_id: churchId, family_code: familyCode })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    if (Array.isArray(members) && members.length > 0) {
+      await supabase.from('members').insert(
+        members.map((m: Record<string, unknown>) => ({ ...m, church_id: churchId, family_id: fam.id }))
+      );
+    }
+    return { family: fam } as T;
+  }
+
+  if (cleanPath.startsWith('/families/') && !cleanPath.endsWith('/members') && method === 'GET') {
+    const id = cleanPath.split('/')[2];
+    const [famRes, memRes, titheRes] = await Promise.all([
+      supabase.from('families').select('*').eq('id', id).single(),
+      supabase.from('members').select('*').eq('family_id', id).order('created_at'),
+      supabase.from('tithe_payments').select('*').eq('family_id', id).order('payment_date', { ascending: false }).limit(24),
+    ]);
+    if (famRes.error) throw new Error(famRes.error.message);
+    const payments = titheRes.data || [];
+    const total = payments.filter((p) => p.status === 'posted').reduce((s, p) => s + Number(p.total_amount), 0);
+    return {
+      family: famRes.data,
+      members: memRes.data || [],
+      financialProfile: { totalTitheContributions: total.toFixed(2), recentTithePayments: payments },
+    } as T;
+  }
+
+  if (cleanPath.endsWith('/members') && method === 'POST') {
+    const familyId = cleanPath.split('/')[2];
+    const churchId = await getChurchId();
+    const { data, error } = await supabase
+      .from('members')
+      .insert({ ...body, church_id: churchId, family_id: familyId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { member: data } as T;
+  }
+
+  // Dashboard Summary
+  if (cleanPath === '/reports/summary') {
+    const churchId = await getChurchId();
+    const [incRes, expRes, accRes] = await Promise.all([
+      supabase.from('income_transactions').select('amount, source_type').eq('church_id', churchId).eq('status', 'posted'),
+      supabase.from('expenses').select('amount').eq('church_id', churchId).eq('status', 'paid'),
+      supabase.from('financial_accounts').select('account_type, current_balance').eq('church_id', churchId),
+    ]);
+    const inc = incRes.data || [];
+    const exp = expRes.data || [];
+    const acc = accRes.data || [];
+    const totalIncome = inc.reduce((s, r) => s + Number(r.amount), 0);
+    const totalExpenses = exp.reduce((s, r) => s + Number(r.amount), 0);
+    const cashBalance = acc.filter((a) => a.account_type === 'cash').reduce((s, a) => s + Number(a.current_balance), 0);
+    const bankBalance = acc.filter((a) => a.account_type === 'bank').reduce((s, a) => s + Number(a.current_balance), 0);
+    return {
+      totalIncome: totalIncome.toFixed(2),
+      totalExpenses: totalExpenses.toFixed(2),
+      netSurplus: (totalIncome - totalExpenses).toFixed(2),
+      cashBalance: cashBalance.toFixed(2),
+      bankBalance: bankBalance.toFixed(2),
+      monthlyTithe: inc.filter((r) => r.source_type === 'tithe').reduce((s, r) => s + Number(r.amount), 0).toFixed(2),
+      sundayOffering: inc.filter((r) => r.source_type === 'offering').reduce((s, r) => s + Number(r.amount), 0).toFixed(2),
+      otherDonations: inc.filter((r) => r.source_type === 'donation').reduce((s, r) => s + Number(r.amount), 0).toFixed(2),
+    } as T;
+  }
+
+  // Audit Logs & Users
+  if (cleanPath === '/reports/audit-logs') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('audit_logs').select('*').eq('church_id', churchId).order('created_at', { ascending: false }).limit(200);
+    return { logs: data || [] } as T;
+  }
+
+  if (cleanPath === '/users') {
+    const churchId = await getChurchId();
+    const [uRes, rRes] = await Promise.all([
+      supabase.from('users').select('*, roles(name)').eq('church_id', churchId),
+      supabase.from('roles').select('*').eq('church_id', churchId),
+    ]);
+    const users = (uRes.data || []).map((u: Record<string, unknown>) => ({
+      ...u,
+      role_name: (u.roles as { name?: string } | null)?.name || 'User',
+    }));
+    return { users, roles: rRes.data || [] } as T;
+  }
+
+  // Fallback for other list endpoints
+  if (cleanPath === '/ledger/funds') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('funds').select('*').eq('church_id', churchId).order('code');
+    return { funds: (data || []).map((f) => ({ ...f, total_income: '0.00', total_expense: '0.00', current_balance: f.opening_balance })) } as T;
+  }
+
+  if (cleanPath === '/ledger/accounts') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('financial_accounts').select('*').eq('church_id', churchId).order('name');
+    return { accounts: data || [] } as T;
+  }
+
+  if (cleanPath === '/ledger/journal-entries') {
+    const churchId = await getChurchId();
+    const { data } = await supabase.from('journal_entries').select('*').eq('church_id', churchId).order('entry_date', { ascending: false });
+    return { entries: data || [] } as T;
+  }
+
+  throw new Error(`Unsupported endpoint in Supabase mode: ${method} ${cleanPath}`);
 }
