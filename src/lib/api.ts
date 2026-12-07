@@ -32,11 +32,16 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (cleanPath === '/church' && method === 'PUT') {
-    const churchId = await getChurchId();
+    const { data: existing } = await supabase.from('churches').select('id').limit(1).maybeSingle();
+    if (!existing?.id) {
+      const { data, error } = await supabase.from('churches').insert(body).select().single();
+      if (error) throw new Error(error.message);
+      return { church: data } as T;
+    }
     const { data, error } = await supabase
       .from('churches')
       .update({ ...body, updated_at: new Date().toISOString() })
-      .eq('id', churchId)
+      .eq('id', existing.id)
       .select()
       .single();
     if (error) throw new Error(error.message);
