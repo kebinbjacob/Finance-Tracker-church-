@@ -18,6 +18,41 @@ async function getChurchId(): Promise<string> {
   throw new Error('No church configured in Supabase. Please run the SQL migration first.');
 }
 
+async function ensurePublicUser(churchId: string): Promise<string> {
+  const { data: sess } = await supabase.auth.getSession();
+  const authUser = sess.session?.user;
+  if (!authUser) throw new Error('Authentication required');
+
+  const { data: existing } = await supabase.from('users').select('id').eq('id', authUser.id).maybeSingle();
+  if (existing?.id) return existing.id;
+
+  let { data: role } = await supabase.from('roles').select('id').eq('church_id', churchId).limit(1).maybeSingle();
+  if (!role?.id) {
+    const { data: newRole } = await supabase
+      .from('roles')
+      .insert({ church_id: churchId, name: 'Super Admin', description: 'Complete application access', is_system: true })
+      .select('id')
+      .single();
+    role = newRole;
+  }
+
+  const { data: created, error } = await supabase
+    .from('users')
+    .insert({
+      id: authUser.id,
+      church_id: churchId,
+      role_id: role!.id,
+      email: authUser.email || 'admin@church.org',
+      password_hash: 'supabase-auth',
+      full_name: (authUser.user_metadata?.full_name as string) || authUser.email || 'Admin',
+    })
+    .select('id')
+    .single();
+
+  if (error) throw new Error(error.message);
+  return created.id;
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const body = options.body ? JSON.parse(String(options.body)) : {};
@@ -253,8 +288,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (cleanPath === '/tithe/payments' && method === 'POST') {
     const churchId = await getChurchId();
-    const { data: sess } = await supabase.auth.getSession();
-    const userId = sess.session?.user?.id;
+    const userId = await ensurePublicUser(churchId);
     const { count } = await supabase.from('tithe_payments').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
     const receiptNumber = `TIT-${new Date(body.payment_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
     const { data: pay, error } = await supabase.from('tithe_payments').insert({
@@ -299,8 +333,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (cleanPath === '/offerings' && method === 'POST') {
     const churchId = await getChurchId();
-    const { data: sess } = await supabase.auth.getSession();
-    const userId = sess.session?.user?.id;
+    const userId = await ensurePublicUser(churchId);
     const { count } = await supabase.from('offering_sessions').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
     const ref = `OFF-${new Date(body.offering_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
     const total = Number(body.cash_amount || 0) + Number(body.bank_transfer_amount || 0) + Number(body.cheque_amount || 0) + Number(body.other_amount || 0);
@@ -344,8 +377,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (cleanPath === '/donations' && method === 'POST') {
     const churchId = await getChurchId();
-    const { data: sess } = await supabase.auth.getSession();
-    const userId = sess.session?.user?.id;
+    const userId = await ensurePublicUser(churchId);
     const { count } = await supabase.from('income_transactions').select('id', { count: 'exact', head: true }).eq('church_id', churchId).eq('source_type', 'donation');
     const ref = `DON-${new Date(body.transaction_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
     const { data, error } = await supabase.from('income_transactions').insert({
@@ -384,8 +416,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (cleanPath === '/expenses' && method === 'POST') {
     const churchId = await getChurchId();
-    const { data: sess } = await supabase.auth.getSession();
-    const userId = sess.session?.user?.id;
+    const userId = await ensurePublicUser(churchId);
     const { count } = await supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
     const code = `EXP-${new Date(body.expense_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
     const { data, error } = await supabase.from('expenses').insert({
