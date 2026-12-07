@@ -7,6 +7,8 @@ import {
   Clock,
   AlertCircle,
   X,
+  Download,
+  Printer,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
@@ -164,6 +166,22 @@ export function TithePage() {
     }
   };
 
+  function exportTitheExcel() {
+    const header = ['Family Code', 'Family Name', ...MONTHS];
+    const lines = rows.map((r) => [
+      r.family_code,
+      `"${r.family_name.replace(/"/g, '""')}"`,
+      ...r.months.map((m) => (m.status === 'pending' ? 'Pending' : `${m.status} (${m.amount})`)),
+    ].join(','));
+    const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monthly-tithe-register-${year}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -181,6 +199,20 @@ export function TithePage() {
             <option value={2026}>FY 2026</option>
             <option value={2027}>FY 2027</option>
           </select>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg"
+          >
+            <Printer className="h-4 w-4" />
+            PDF / Print
+          </button>
+          <button
+            onClick={exportTitheExcel}
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg"
+          >
+            <Download className="h-4 w-4" />
+            Excel
+          </button>
           <button
             onClick={() => setShowPayModal(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-medium rounded-lg"
