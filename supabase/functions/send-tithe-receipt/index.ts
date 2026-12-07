@@ -34,37 +34,61 @@ Deno.serve(async (req) => {
       to: [to],
       subject: `Receipt ${receipt_number} — SALEM ASSEMBLIES OF GOD CHURCH`,
       html: `
-        <div style="font-family:Georgia,serif;max-width:600px;margin:auto;padding:28px;background:#fce7f3;border:2px solid #1e293b;border-radius:8px;color:#0f172a;">
-          <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:18px;">
-            <svg width="52" height="58" viewBox="0 0 60 68" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
-              <rect x="4" y="4" width="52" height="12" rx="2" fill="none" stroke="#0f172a" stroke-width="2.5"/>
-              <text x="30" y="13" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="bold" fill="#0f172a">ASSEMBLIES OF GOD</text>
-              <path d="M4 18 H56 V40 C56 54 30 64 30 64 C30 64 4 54 4 40 Z" fill="none" stroke="#0f172a" stroke-width="2.5"/>
-              <text x="30" y="46" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" font-style="italic" fill="#0f172a">AG</text>
-            </svg>
-            <div>
-              <div style="font-family:Arial,sans-serif;font-size:20px;font-weight:900;letter-spacing:0.5px;">SALEM ASSEMBLIES OF GOD CHURCH</div>
-              <div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;">MUTTUMON, KUMBANAD P.O. - 689 547</div>
-              <div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;">THIRUVALLA, PATHANAMTHITTA</div>
-            </div>
-          </div>
-          <div style="display:flex;justify-content:space-between;font-family:Arial,sans-serif;font-size:14px;margin-bottom:18px;">
-            <div><strong>No.</strong> ${receipt_number}</div>
-            <div><strong>Date :</strong> ${payment_date}</div>
-          </div>
-          <p style="font-size:16px;font-style:italic;margin:14px 0;">
-            Received with thanks from <strong style="font-style:normal;border-bottom:1px dotted #0f172a;padding:0 8px;">${family_name}</strong>
-          </p>
-          <p style="font-size:16px;font-style:italic;margin:14px 0;">
-            the sum of Rupees <strong style="font-style:normal;border-bottom:1px dotted #0f172a;padding:0 8px;">₹ ${amount}</strong>
-            <span style="font-size:12px;font-style:normal;color:#475569;">(${payment_method})</span>
-          </p>
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:36px;font-family:Arial,sans-serif;">
-            <div style="font-size:22px;font-weight:700;border-bottom:2px solid #0f172a;padding-right:36px;">₹ ${amount}</div>
-            <div style="text-align:center;">
-              <div style="border-top:1.5px solid #0f172a;padding-top:4px;font-size:12px;font-weight:600;">System Generated — No Signature Needed</div>
-            </div>
-          </div>
+        <div style="padding:12px;background:#ffffff;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fce7f3;border:2px solid #0f172a;border-radius:4px;font-family:Georgia,serif;color:#0f172a;">
+            <tr>
+              <td style="padding:18px 20px;border-bottom:2px solid #0f172a;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td width="58" valign="middle" style="padding-right:12px;">
+                      <table role="presentation" cellpadding="0" cellspacing="0" style="width:52px;border:2px solid #0f172a;text-align:center;background:#fce7f3;">
+                        <tr>
+                          <td style="font-family:Arial,sans-serif;font-size:6px;font-weight:bold;padding:2px;border-bottom:1.5px solid #0f172a;letter-spacing:0.5px;">ASSEMBLIES OF GOD</td>
+                        </tr>
+                        <tr>
+                          <td style="font-family:Georgia,serif;font-size:20px;font-weight:bold;font-style:italic;padding:4px 0;">AG</td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td valign="middle">
+                      <div style="font-family:Arial,sans-serif;font-size:16px;font-weight:900;line-height:1.2;">SALEM ASSEMBLIES OF GOD CHURCH</div>
+                      <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;margin-top:2px;">MUTTUMON, KUMBANAD P.O. - 689 547</div>
+                      <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;">THIRUVALLA, PATHANAMTHITTA</div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 20px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:Arial,sans-serif;font-size:13px;margin-bottom:14px;">
+                  <tr>
+                    <td align="left"><strong>No.</strong> ${receipt_number}</td>
+                    <td align="right"><strong>Date :</strong> ${payment_date}</td>
+                  </tr>
+                </table>
+                <p style="font-size:15px;font-style:italic;margin:10px 0;line-height:1.5;">
+                  Received with thanks from <strong style="font-style:normal;border-bottom:1px dotted #0f172a;padding:0 6px;">${family_name}</strong>
+                </p>
+                <p style="font-size:15px;font-style:italic;margin:10px 0;line-height:1.5;">
+                  the sum of Rupees <strong style="font-style:normal;border-bottom:1px dotted #0f172a;padding:0 6px;">₹ ${amount}</strong>
+                  <span style="font-size:12px;font-style:normal;color:#475569;">(${payment_method})</span>
+                </p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:26px;font-family:Arial,sans-serif;">
+                  <tr>
+                    <td align="left" valign="bottom">
+                      <span style="font-size:20px;font-weight:700;border-bottom:2px solid #0f172a;padding-right:24px;">₹ ${amount}</span>
+                    </td>
+                    <td align="right" valign="bottom">
+                      <div style="display:inline-block;border-top:1.5px solid #0f172a;padding-top:4px;font-size:11px;font-weight:600;text-align:center;">
+                        System Generated — No Signature Needed
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
         </div>
       `,
     }),
