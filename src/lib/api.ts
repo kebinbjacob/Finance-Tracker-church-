@@ -249,13 +249,47 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   // Tithe
   if (cleanPath === '/tithe/dashboard') {
     const churchId = await getChurchId();
-    const { count: totalFamilies } = await supabase.from('families').select('id', { count: 'exact', head: true }).eq('church_id', churchId).eq('status', 'active');
+    const year = Number(params.get('year')) || new Date().getFullYear();
+    const month = Number(params.get('month')) || new Date().getMonth() + 1;
+    const { count: totalFamilies } = await supabase
+      .from('families')
+      .select('id', { count: 'exact', head: true })
+      .eq('church_id', churchId)
+      .eq('status', 'active');
+
+    const { data: period } = await supabase
+      .from('tithe_periods')
+      .select('id')
+      .eq('church_id', churchId)
+      .eq('year', year)
+      .eq('month', month)
+      .maybeSingle();
+
+    let totalCollected = 0;
+    const familySet = new Set<string>();
+    const partialSet = new Set<string>();
+
+    if (period?.id) {
+      const { data: allocs } = await supabase
+        .from('tithe_allocations')
+        .select('family_id, allocated_amount, allocation_status')
+        .eq('church_id', churchId)
+        .eq('tithe_period_id', period.id);
+
+      for (const a of allocs || []) {
+        totalCollected += Number(a.allocated_amount);
+        familySet.add(a.family_id);
+        if (a.allocation_status === 'partial') partialSet.add(a.family_id);
+      }
+    }
+
+    const totalFam = totalFamilies || 0;
     return {
-      totalCollectedThisMonth: '0.00',
-      totalFamilies: totalFamilies || 0,
-      familiesWithPayments: 0,
-      familiesWithoutPayments: totalFamilies || 0,
-      partialPayments: 0,
+      totalCollectedThisMonth: totalCollected.toFixed(2),
+      totalFamilies: totalFam,
+      familiesWithPayments: familySet.size,
+      familiesWithoutPayments: Math.max(0, totalFam - familySet.size),
+      partialPayments: partialSet.size,
     } as T;
   }
 
@@ -279,9 +313,36 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       }
     }
     const { data: families } = await supabase.from('families').select('id, family_code, family_name, head_name').eq('church_id', churchId).eq('status', 'active').order('family_code');
+    const periodIds = (periods || []).map((p) => p.id);
+    const { data: allocs } = periodIds.length
+      ? await supabase
+          .from('tithe_allocations')
+          .select('family_id, tithe_period_id, allocated_amount, allocation_status')
+          .eq('church_id', churchId)
+          .in('tithe_period_id', periodIds)
+      : { data: [] };
+
+    const allocMap = new Map<string, { amount: number; status: string }>();
+    for (const a of allocs || []) {
+      const key = `${a.family_id}:${a.tithe_period_id}`;
+      const prev = allocMap.get(key) || { amount: 0, status: 'pending' };
+      allocMap.set(key, {
+        amount: prev.amount + Number(a.allocated_amount),
+        status: a.allocation_status === 'paid' ? 'paid' : prev.status === 'paid' ? 'paid' : a.allocation_status,
+      });
+    }
+
     const rows = (families || []).map((f) => ({
       ...f,
-      months: (periods || []).map((p) => ({ tithe_period_id: p.id, month: p.month, status: 'pending', amount: '0.00' })),
+      months: (periods || []).map((p) => {
+        const cell = allocMap.get(`${f.id}:${p.id}`);
+        return {
+          tithe_period_id: p.id,
+          month: p.month,
+          status: cell?.status || 'pending',
+          amount: cell ? cell.amount.toFixed(2) : '0.00',
+        };
+      }),
     }));
     return { year, periods: periods || [], rows } as T;
   }
@@ -317,6 +378,43 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
         }))
       );
     }
+
+    const { data: cat } = await supabase
+      .from('income_categories')
+      .select('id')
+      .eq('church_id', churchId)
+      .eq('name', 'Monthly Tithe')
+      .maybeSingle();
+
+    if (cat?.id) {
+      await supabase.from('income_transactions').insert({
+        church_id: churchId,
+        income_reference: receiptNumber,
+        transaction_date: body.payment_date,
+        source_type: 'tithe',
+        income_category_id: cat.id,
+        amount: body.total_amount,
+        payment_method: body.payment_method,
+        reference_number: body.reference_number || null,
+        financial_account_id: body.financial_account_id,
+        fund_id: body.fund_id,
+        entered_by: userId,
+        remarks: body.remarks || 'Monthly Tithe',
+      });
+    }
+
+    const { data: acc } = await supabase
+      .from('financial_accounts')
+      .select('current_balance')
+      .eq('id', body.financial_account_id)
+      .maybeSingle();
+    if (acc) {
+      await supabase
+        .from('financial_accounts')
+        .update({ current_balance: Number(acc.current_balance || 0) + Number(body.total_amount) })
+        .eq('id', body.financial_account_id);
+    }
+
     return { payment: pay } as T;
   }
 
