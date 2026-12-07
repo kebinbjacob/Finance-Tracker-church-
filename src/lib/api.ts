@@ -415,6 +415,29 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
         .eq('id', body.financial_account_id);
     }
 
+    if (body.send_email !== false) {
+      const [{ data: fam }, { data: ch }] = await Promise.all([
+        supabase.from('families').select('family_name, email').eq('id', body.family_id).maybeSingle(),
+        supabase.from('churches').select('name, currency').eq('id', churchId).maybeSingle(),
+      ]);
+      if (fam?.email) {
+        supabase.functions
+          .invoke('send-tithe-receipt', {
+            body: {
+              to: fam.email,
+              family_name: fam.family_name,
+              church_name: ch?.name || 'Church',
+              receipt_number: receiptNumber,
+              amount: Number(body.total_amount).toFixed(2),
+              currency: ch?.currency || 'USD',
+              payment_date: body.payment_date,
+              payment_method: body.payment_method,
+            },
+          })
+          .catch(() => {});
+      }
+    }
+
     return { payment: pay } as T;
   }
 

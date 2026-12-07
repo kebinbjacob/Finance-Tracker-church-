@@ -72,6 +72,7 @@ export function TithePage() {
     tithe_period_id: '',
     allocated_amount: '',
     allocation_status: 'paid' as 'paid' | 'partial',
+    send_email: true,
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -130,6 +131,7 @@ export function TithePage() {
           financial_account_id: payForm.financial_account_id,
           fund_id: payForm.fund_id,
           remarks: payForm.remarks || null,
+          send_email: payForm.send_email,
           allocations: [
             {
               tithe_period_id: payForm.tithe_period_id,
@@ -418,6 +420,14 @@ export function TithePage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
               </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700 pt-1">
+                <input
+                  type="checkbox"
+                  checked={payForm.send_email}
+                  onChange={(e) => setPayForm({ ...payForm, send_email: e.target.checked })}
+                />
+                Email receipt to family (if email is on file)
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
