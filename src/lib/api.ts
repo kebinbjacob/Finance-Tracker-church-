@@ -222,13 +222,63 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   if (cleanPath === '/tithe/register') {
     const churchId = await getChurchId();
     const year = Number(params.get('year')) || new Date().getFullYear();
-    const { data: periods } = await supabase.from('tithe_periods').select('*').eq('church_id', churchId).eq('year', year).order('month');
+    let { data: periods } = await supabase.from('tithe_periods').select('*').eq('church_id', churchId).eq('year', year).order('month');
+    if (!periods || periods.length === 0) {
+      let { data: fp } = await supabase.from('financial_periods').select('id').eq('church_id', churchId).eq('name', `FY ${year}`).maybeSingle();
+      if (!fp) {
+        const { data: newFp } = await supabase.from('financial_periods').insert({ church_id: churchId, name: `FY ${year}`, start_date: `${year}-01-01`, end_date: `${year}-12-31` }).select('id').single();
+        fp = newFp;
+      }
+      if (fp) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        await supabase.from('tithe_periods').insert(
+          months.map((m, idx) => ({ church_id: churchId, financial_period_id: fp!.id, year, month: idx + 1, label: `${m} ${year}` }))
+        );
+        const res = await supabase.from('tithe_periods').select('*').eq('church_id', churchId).eq('year', year).order('month');
+        periods = res.data;
+      }
+    }
     const { data: families } = await supabase.from('families').select('id, family_code, family_name, head_name').eq('church_id', churchId).eq('status', 'active').order('family_code');
     const rows = (families || []).map((f) => ({
       ...f,
       months: (periods || []).map((p) => ({ tithe_period_id: p.id, month: p.month, status: 'pending', amount: '0.00' })),
     }));
     return { year, periods: periods || [], rows } as T;
+  }
+
+  if (cleanPath === '/tithe/payments' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { data: sess } = await supabase.auth.getSession();
+    const userId = sess.session?.user?.id;
+    const { count } = await supabase.from('tithe_payments').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
+    const receiptNumber = `TIT-${new Date(body.payment_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+    const { data: pay, error } = await supabase.from('tithe_payments').insert({
+      church_id: churchId,
+      family_id: body.family_id,
+      receipt_number: receiptNumber,
+      payment_date: body.payment_date,
+      total_amount: body.total_amount,
+      payment_method: body.payment_method,
+      reference_number: body.reference_number || null,
+      financial_account_id: body.financial_account_id,
+      fund_id: body.fund_id,
+      received_by: userId,
+      remarks: body.remarks || null,
+    }).select().single();
+    if (error) throw new Error(error.message);
+    if (Array.isArray(body.allocations)) {
+      await supabase.from('tithe_allocations').insert(
+        body.allocations.map((a: Record<string, unknown>) => ({
+          church_id: churchId,
+          tithe_payment_id: pay.id,
+          tithe_period_id: a.tithe_period_id,
+          family_id: body.family_id,
+          allocated_amount: a.allocated_amount,
+          allocation_status: a.allocation_status || 'paid',
+        }))
+      );
+    }
+    return { payment: pay } as T;
   }
 
   // Offerings
@@ -242,11 +292,73 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { offerings } as T;
   }
 
+  if (cleanPath === '/offerings' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { data: sess } = await supabase.auth.getSession();
+    const userId = sess.session?.user?.id;
+    const { count } = await supabase.from('offering_sessions').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
+    const ref = `OFF-${new Date(body.offering_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+    const total = Number(body.cash_amount || 0) + Number(body.bank_transfer_amount || 0) + Number(body.cheque_amount || 0) + Number(body.other_amount || 0);
+    const { data: os, error } = await supabase.from('offering_sessions').insert({
+      church_id: churchId,
+      session_reference: ref,
+      offering_date: body.offering_date,
+      service_type: body.service_type,
+      service_name: body.service_name,
+      collector_name: body.collector_name,
+      remarks: body.remarks || null,
+      created_by: userId,
+    }).select().single();
+    if (error) throw new Error(error.message);
+    await supabase.from('offering_collections').insert({
+      church_id: churchId,
+      offering_session_id: os.id,
+      cash_amount: body.cash_amount || 0,
+      bank_transfer_amount: body.bank_transfer_amount || 0,
+      cheque_amount: body.cheque_amount || 0,
+      other_amount: body.other_amount || 0,
+      total_amount: total,
+      financial_account_id: body.financial_account_id,
+      fund_id: body.fund_id,
+    });
+    return { offering: os } as T;
+  }
+
+  if (cleanPath.startsWith('/offerings/') && cleanPath.endsWith('/verify') && method === 'POST') {
+    const id = cleanPath.split('/')[2];
+    await supabase.from('offering_sessions').update({ status: 'posted', verified_at: new Date().toISOString() }).eq('id', id);
+    return { message: 'Offering verified and posted' } as T;
+  }
+
   // Donations & Income Register
   if (cleanPath === '/donations' && method === 'GET') {
     const churchId = await getChurchId();
     const { data } = await supabase.from('income_transactions').select('*').eq('church_id', churchId).eq('source_type', 'donation').order('transaction_date', { ascending: false });
     return { donations: data || [] } as T;
+  }
+
+  if (cleanPath === '/donations' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { data: sess } = await supabase.auth.getSession();
+    const userId = sess.session?.user?.id;
+    const { count } = await supabase.from('income_transactions').select('id', { count: 'exact', head: true }).eq('church_id', churchId).eq('source_type', 'donation');
+    const ref = `DON-${new Date(body.transaction_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+    const { data, error } = await supabase.from('income_transactions').insert({
+      church_id: churchId,
+      income_reference: ref,
+      transaction_date: body.transaction_date,
+      source_type: 'donation',
+      income_category_id: body.income_category_id,
+      is_anonymous: Boolean(body.is_anonymous),
+      amount: body.amount,
+      payment_method: body.payment_method,
+      financial_account_id: body.financial_account_id,
+      fund_id: body.fund_id,
+      entered_by: userId,
+      remarks: body.remarks || null,
+    }).select().single();
+    if (error) throw new Error(error.message);
+    return { donation: data } as T;
   }
 
   if (cleanPath === '/donations/income-register') {
@@ -263,6 +375,48 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     if (status && status !== 'all') q = q.eq('status', status);
     const { data } = await q;
     return { expenses: data || [] } as T;
+  }
+
+  if (cleanPath === '/expenses' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { data: sess } = await supabase.auth.getSession();
+    const userId = sess.session?.user?.id;
+    const { count } = await supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('church_id', churchId);
+    const code = `EXP-${new Date(body.expense_date).getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+    const { data, error } = await supabase.from('expenses').insert({
+      church_id: churchId,
+      expense_code: code,
+      expense_date: body.expense_date,
+      expense_category_id: body.expense_category_id,
+      description: body.description,
+      vendor_or_recipient: body.vendor_or_recipient,
+      amount: body.amount,
+      fund_id: body.fund_id,
+      financial_account_id: body.financial_account_id || null,
+      invoice_number: body.invoice_number || null,
+      status: body.submit_immediately ? 'pending_approval' : 'draft',
+      entered_by: userId,
+    }).select().single();
+    if (error) throw new Error(error.message);
+    return { expense: data } as T;
+  }
+
+  if (cleanPath.startsWith('/expenses/') && cleanPath.endsWith('/approve') && method === 'POST') {
+    const id = cleanPath.split('/')[2];
+    await supabase.from('expenses').update({ status: 'approved' }).eq('id', id);
+    return { message: 'Expense approved' } as T;
+  }
+
+  if (cleanPath.startsWith('/expenses/') && cleanPath.endsWith('/reject') && method === 'POST') {
+    const id = cleanPath.split('/')[2];
+    await supabase.from('expenses').update({ status: 'rejected', rejection_reason: body.reason }).eq('id', id);
+    return { message: 'Expense rejected' } as T;
+  }
+
+  if (cleanPath.startsWith('/expenses/') && cleanPath.endsWith('/pay') && method === 'POST') {
+    const id = cleanPath.split('/')[2];
+    await supabase.from('expenses').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
+    return { message: 'Expense marked as paid' } as T;
   }
 
   throw new Error(`Unsupported endpoint in Supabase mode: ${method} ${cleanPath}`);
