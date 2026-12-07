@@ -239,9 +239,20 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (cleanPath === '/users' && method === 'POST') {
     const churchId = await getChurchId();
+    let authUserId: string | undefined;
+    if (body.password) {
+      const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+        email: body.email,
+        password: body.password,
+        options: { data: { full_name: body.full_name, church_id: churchId } },
+      });
+      if (signUpErr) throw new Error(signUpErr.message);
+      authUserId = signUpData.user?.id;
+    }
     const { data, error } = await supabase
       .from('users')
       .insert({
+        ...(authUserId ? { id: authUserId } : {}),
         church_id: churchId,
         email: body.email,
         full_name: body.full_name,
