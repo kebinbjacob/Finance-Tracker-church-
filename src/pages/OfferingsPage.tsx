@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Plus, CheckCircle2, AlertCircle, X, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
 interface Offering {
@@ -95,6 +95,16 @@ export function OfferingsPage() {
     }
   }
 
+  async function handleDelete(id: string) {
+    if (!window.confirm('Delete this offering session?')) return;
+    try {
+      await apiFetch(`/offerings/${id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -152,7 +162,7 @@ export function OfferingsPage() {
                         {o.status === 'posted' ? 'Posted' : 'Pending Verification'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right space-x-1">
                       {o.status === 'pending_verification' && (
                         <button
                           onClick={() => handleVerify(o.id)}
@@ -162,6 +172,13 @@ export function OfferingsPage() {
                           Verify & Post
                         </button>
                       )}
+                      <button
+                        onClick={() => handleDelete(o.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-red-600 hover:bg-red-50 text-xs rounded"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </td>
                   </tr>
                 ))

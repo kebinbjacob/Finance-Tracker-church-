@@ -171,6 +171,13 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { family: data } as T;
   }
 
+  if (cleanPath.startsWith('/families/') && !cleanPath.endsWith('/members') && method === 'DELETE') {
+    const id = cleanPath.split('/')[2];
+    const { error } = await supabase.from('families').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { message: 'Family deleted' } as T;
+  }
+
   if (cleanPath.endsWith('/members') && method === 'POST') {
     const familyId = cleanPath.split('/')[2];
     const churchId = await getChurchId();
@@ -352,6 +359,13 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { fund: data } as T;
   }
 
+  if (cleanPath.startsWith('/ledger/funds/') && !cleanPath.endsWith('/transfer') && method === 'DELETE') {
+    const id = cleanPath.split('/')[3];
+    const { error } = await supabase.from('funds').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { message: 'Fund deleted' } as T;
+  }
+
   if (cleanPath === '/ledger/funds/transfer' && method === 'POST') {
     const churchId = await getChurchId();
     const userId = await ensurePublicUser(churchId);
@@ -501,6 +515,28 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       }),
     }));
     return { year, periods: periods || [], rows } as T;
+  }
+
+  if (cleanPath === '/tithe/payments' && method === 'GET') {
+    const churchId = await getChurchId();
+    const { data } = await supabase
+      .from('tithe_payments')
+      .select('*, families(family_name, family_code)')
+      .eq('church_id', churchId)
+      .order('payment_date', { ascending: false })
+      .limit(50);
+    return { payments: data || [] } as T;
+  }
+
+  if (cleanPath.startsWith('/tithe/payments/') && method === 'DELETE') {
+    const id = cleanPath.split('/')[3];
+    const { data: pay } = await supabase.from('tithe_payments').select('receipt_number').eq('id', id).maybeSingle();
+    if (pay?.receipt_number) {
+      await supabase.from('income_transactions').delete().eq('income_reference', pay.receipt_number);
+    }
+    const { error } = await supabase.from('tithe_payments').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { message: 'Tithe payment deleted' } as T;
   }
 
   if (cleanPath === '/tithe/payments' && method === 'POST') {
@@ -692,6 +728,17 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { message: 'Offering verified and posted' } as T;
   }
 
+  if (cleanPath.startsWith('/offerings/') && !cleanPath.endsWith('/verify') && method === 'DELETE') {
+    const id = cleanPath.split('/')[2];
+    const { data: sess } = await supabase.from('offering_sessions').select('session_reference').eq('id', id).maybeSingle();
+    if (sess?.session_reference) {
+      await supabase.from('income_transactions').delete().eq('income_reference', sess.session_reference);
+    }
+    const { error } = await supabase.from('offering_sessions').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { message: 'Offering deleted' } as T;
+  }
+
   // Donations & Income Register
   if (cleanPath === '/donations' && method === 'GET') {
     const churchId = await getChurchId();
@@ -720,6 +767,13 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     }).select().single();
     if (error) throw new Error(error.message);
     return { donation: data } as T;
+  }
+
+  if (cleanPath.startsWith('/donations/') && !cleanPath.endsWith('/income-register') && method === 'DELETE') {
+    const id = cleanPath.split('/')[2];
+    const { error } = await supabase.from('income_transactions').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { message: 'Donation deleted' } as T;
   }
 
   if (cleanPath === '/donations/income-register') {
@@ -759,6 +813,13 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     }).select().single();
     if (error) throw new Error(error.message);
     return { expense: data } as T;
+  }
+
+  if (cleanPath.startsWith('/expenses/') && !cleanPath.endsWith('/approve') && !cleanPath.endsWith('/reject') && !cleanPath.endsWith('/pay') && method === 'DELETE') {
+    const id = cleanPath.split('/')[2];
+    const { error } = await supabase.from('expenses').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { message: 'Expense deleted' } as T;
   }
 
   if (cleanPath.startsWith('/expenses/') && cleanPath.endsWith('/approve') && method === 'POST') {

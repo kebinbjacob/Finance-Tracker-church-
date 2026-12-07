@@ -9,8 +9,10 @@ import {
   X,
   Download,
   Printer,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { printChurchReceipt } from '../lib/printReceipt';
 
 interface TithePeriod {
   id: string;
@@ -57,6 +59,14 @@ export function TithePage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [periods, setPeriods] = useState<TithePeriod[]>([]);
   const [rows, setRows] = useState<RegisterRow[]>([]);
+  const [payments, setPayments] = useState<Array<{
+    id: string;
+    receipt_number: string;
+    payment_date: string;
+    total_amount: string;
+    payment_method: string;
+    families?: { family_name?: string; family_code?: string };
+  }>>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [funds, setFunds] = useState<Fund[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,14 +92,16 @@ export function TithePage() {
     setLoading(true);
     setError('');
     try {
-      const [dashRes, regRes, catRes] = await Promise.all([
+      const [dashRes, regRes, catRes, payRes] = await Promise.all([
         apiFetch<DashboardStats>(`/tithe/dashboard?year=${year}&month=${new Date().getMonth() + 1}`),
         apiFetch<{ periods: TithePeriod[]; rows: RegisterRow[] }>(`/tithe/register?year=${year}`),
         apiFetch<{ accounts: Account[]; funds: Fund[] }>('/church/categories'),
+        apiFetch<{ payments: typeof payments }>('/tithe/payments'),
       ]);
       setStats(dashRes);
       setPeriods(regRes.periods);
       setRows(regRes.rows);
+      setPayments(payRes.payments || []);
       setAccounts(catRes.accounts);
       setFunds(catRes.funds);
 
@@ -165,6 +177,16 @@ export function TithePage() {
         return 'bg-slate-50 text-slate-400 border-slate-200';
     }
   };
+
+  async function handleDeletePayment(id: string) {
+    if (!window.confirm('Delete this tithe payment?')) return;
+    try {
+      await apiFetch(`/tithe/payments/${id}`, { method: 'DELETE' });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  }
 
   function exportTitheExcel() {
     const header = ['Family Code', 'Family Name', 'Family Head', ...MONTHS];
@@ -319,6 +341,65 @@ export function TithePage() {
                         </span>
                       </td>
                     ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Recent Tithe Payments */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50">
+          <h3 className="text-sm font-semibold text-slate-800">Recorded Tithe Payments</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                <th className="py-3 px-4">Receipt #</th>
+                <th className="py-3 px-4">Date</th>
+                <th className="py-3 px-4">Family</th>
+                <th className="py-3 px-4">Method</th>
+                <th className="py-3 px-4">Amount</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {payments.length === 0 ? (
+                <tr><td colSpan={6} className="py-6 text-center text-slate-500">No tithe payments recorded yet.</td></tr>
+              ) : (
+                payments.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-4 font-mono text-xs font-semibold text-indigo-700">{p.receipt_number}</td>
+                    <td className="py-2.5 px-4">{p.payment_date.slice(0, 10)}</td>
+                    <td className="py-2.5 px-4 font-medium text-slate-900">{p.families?.family_name || '—'}</td>
+                    <td className="py-2.5 px-4 text-slate-600">{p.payment_method}</td>
+                    <td className="py-2.5 px-4 font-semibold text-emerald-700">{p.total_amount}</td>
+                    <td className="py-2.5 px-4 text-right space-x-1">
+                      <button
+                        onClick={() =>
+                          printChurchReceipt({
+                            receiptNumber: p.receipt_number,
+                            date: p.payment_date.slice(0, 10),
+                            familyName: p.families?.family_name || 'Family',
+                            amount: Number(p.total_amount).toFixed(2),
+                            paymentMethod: p.payment_method,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded"
+                      >
+                        <Printer className="h-3 w-3" /> PDF
+                      </button>
+                      <button
+                        onClick={() => handleDeletePayment(p.id)}
+                        className="inline-flex items-center p-1 text-red-600 hover:bg-red-50 rounded"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

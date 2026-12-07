@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, AlertCircle, X } from 'lucide-react';
+import { Plus, AlertCircle, X, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
 interface Donation {
@@ -84,6 +84,16 @@ export function DonationsPage() {
     }
   }
 
+  async function handleDelete(id: string) {
+    if (!window.confirm('Delete this donation?')) return;
+    try {
+      await apiFetch(`/donations/${id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -118,13 +128,14 @@ export function DonationsPage() {
                 <th className="py-3 px-4">Category</th>
                 <th className="py-3 px-4">Fund</th>
                 <th className="py-3 px-4">Amount</th>
+                <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {loading ? (
-                <tr><td colSpan={6} className="py-8 text-center text-slate-500">Loading...</td></tr>
+                <tr><td colSpan={7} className="py-8 text-center text-slate-500">Loading...</td></tr>
               ) : donations.length === 0 ? (
-                <tr><td colSpan={6} className="py-8 text-center text-slate-500">No donations recorded yet.</td></tr>
+                <tr><td colSpan={7} className="py-8 text-center text-slate-500">No donations recorded yet.</td></tr>
               ) : (
                 donations.map((d) => (
                   <tr key={d.id} className="hover:bg-slate-50">
@@ -134,6 +145,11 @@ export function DonationsPage() {
                     <td className="py-3 px-4 text-slate-600">{d.category_name}</td>
                     <td className="py-3 px-4 text-slate-600">{d.fund_name}</td>
                     <td className="py-3 px-4 font-semibold text-emerald-700">{d.amount}</td>
+                    <td className="py-3 px-4 text-right">
+                      <button onClick={() => handleDelete(d.id)} className="p-1 text-red-600 hover:bg-red-50 rounded" title="Delete">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

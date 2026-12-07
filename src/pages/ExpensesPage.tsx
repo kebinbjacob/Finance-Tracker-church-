@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, XCircle, Banknote, AlertCircle, X } from 'lucide-react';
+import { Plus, CheckCircle2, XCircle, Banknote, AlertCircle, X, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
 interface Expense {
@@ -117,6 +117,16 @@ export function ExpensesPage({ defaultFilter = 'all' }: { defaultFilter?: string
     }
   }
 
+  async function handleDelete(id: string) {
+    if (!window.confirm('Delete this expense?')) return;
+    try {
+      await apiFetch(`/expenses/${id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  }
+
   const statusBadge = (status: string) => {
     switch (status) {
       case 'paid':
@@ -221,6 +231,9 @@ export function ExpensesPage({ defaultFilter = 'all' }: { defaultFilter?: string
                           <Banknote className="h-3 w-3" /> Mark Paid
                         </button>
                       )}
+                      <button onClick={() => handleDelete(e.id)} className="inline-flex items-center p-1 text-red-600 hover:bg-red-50 rounded" title="Delete">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </td>
                   </tr>
                 ))
