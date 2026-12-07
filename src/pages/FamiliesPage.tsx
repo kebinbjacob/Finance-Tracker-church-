@@ -72,6 +72,17 @@ export function FamiliesPage() {
   const [creating, setCreating] = useState(false);
 
   const [selectedFamily, setSelectedFamily] = useState<FamilyDetail | null>(null);
+  const [editingFamily, setEditingFamily] = useState(false);
+  const [editForm, setEditForm] = useState({
+    family_name: '',
+    head_name: '',
+    contact_number: '',
+    house_name: '',
+    address: '',
+    email: '',
+    status: 'active' as 'active' | 'inactive',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
   const [memberForm, setMemberForm] = useState({
     member_name: '',
     relationship: 'Spouse',
@@ -144,8 +155,42 @@ export function FamiliesPage() {
     try {
       const detail = await apiFetch<FamilyDetail>(`/families/${id}`);
       setSelectedFamily(detail);
+      setEditingFamily(false);
+      setEditForm({
+        family_name: detail.family.family_name,
+        head_name: detail.family.head_name,
+        contact_number: detail.family.contact_number,
+        house_name: detail.family.house_name || '',
+        address: detail.family.address || '',
+        email: detail.family.email || '',
+        status: detail.family.status,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load family details');
+    }
+  }
+
+  async function handleUpdateFamily(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedFamily) return;
+    setSavingEdit(true);
+    try {
+      await apiFetch(`/families/${selectedFamily.family.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...editForm,
+          house_name: editForm.house_name || null,
+          address: editForm.address || null,
+          email: editForm.email || null,
+        }),
+      });
+      setEditingFamily(false);
+      await openFamilyDetail(selectedFamily.family.id);
+      loadFamilies();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update family');
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -402,10 +447,68 @@ export function FamiliesPage() {
                   Head: {selectedFamily.family.head_name} • {selectedFamily.family.contact_number}
                 </p>
               </div>
-              <button onClick={() => setSelectedFamily(null)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setEditingFamily(!editingFamily)}
+                  className="px-3 py-1 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg"
+                >
+                  {editingFamily ? 'Cancel Edit' : 'Edit Family'}
+                </button>
+                <button onClick={() => setSelectedFamily(null)} className="p-1 text-slate-400 hover:text-slate-600">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
+
+            {editingFamily ? (
+              <form onSubmit={handleUpdateFamily} className="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Family Name *</label>
+                    <input required value={editForm.family_name} onChange={(e) => setEditForm({ ...editForm, family_name: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Head Name *</label>
+                    <input required value={editForm.head_name} onChange={(e) => setEditForm({ ...editForm, head_name: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Contact *</label>
+                    <input required value={editForm.contact_number} onChange={(e) => setEditForm({ ...editForm, contact_number: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">House Name</label>
+                    <input value={editForm.house_name} onChange={(e) => setEditForm({ ...editForm, house_name: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
+                    <input type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                    <select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value as 'active' | 'inactive' })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white">
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>
+                  <input value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm bg-white" />
+                </div>
+                <div className="flex justify-end">
+                  <button type="submit" disabled={savingEdit} className="px-4 py-1.5 bg-indigo-900 text-white text-sm font-medium rounded-lg hover:bg-indigo-800 disabled:opacity-50">
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+                <div><span className="text-slate-500">House:</span> <span className="font-medium text-slate-800">{selectedFamily.family.house_name || '—'}</span></div>
+                <div><span className="text-slate-500">Email:</span> <span className="font-medium text-slate-800">{selectedFamily.family.email || '—'}</span></div>
+                <div><span className="text-slate-500">Status:</span> <span className="font-medium capitalize text-slate-800">{selectedFamily.family.status}</span></div>
+                <div className="col-span-2 sm:col-span-3"><span className="text-slate-500">Address:</span> <span className="font-medium text-slate-800">{selectedFamily.family.address || '—'}</span></div>
+              </div>
+            )}
 
             {/* Members Section */}
             <div className="space-y-3">

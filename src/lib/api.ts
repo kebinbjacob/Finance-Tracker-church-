@@ -159,6 +159,18 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     } as T;
   }
 
+  if (cleanPath.startsWith('/families/') && !cleanPath.endsWith('/members') && method === 'PUT') {
+    const id = cleanPath.split('/')[2];
+    const { data, error } = await supabase
+      .from('families')
+      .update({ ...body, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { family: data } as T;
+  }
+
   if (cleanPath.endsWith('/members') && method === 'POST') {
     const familyId = cleanPath.split('/')[2];
     const churchId = await getChurchId();
