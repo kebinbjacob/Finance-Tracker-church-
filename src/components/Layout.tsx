@@ -66,9 +66,7 @@ export function Layout() {
       >
         <div className="h-16 flex items-center justify-between px-4 border-b border-indigo-900/70">
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
-              <Church className="h-5 w-5 text-white" />
-            </div>
+            <img src="/ag-logo.png" alt="AG Logo" className="h-9 w-9 rounded-lg bg-white p-0.5 object-contain shrink-0" />
             {!collapsed && (
               <span className="font-semibold text-white text-sm tracking-tight truncate">
                 Church Finance

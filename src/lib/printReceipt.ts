@@ -37,12 +37,7 @@ export function printChurchReceipt(opts: {
       <body>
         <div class="receipt">
           <div class="header">
-            <svg width="56" height="64" viewBox="0 0 60 68" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
-              <rect x="4" y="4" width="52" height="12" rx="2" fill="none" stroke="#0f172a" stroke-width="2.5"/>
-              <text x="30" y="13" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="bold" fill="#0f172a">ASSEMBLIES OF GOD</text>
-              <path d="M4 18 H56 V40 C56 54 30 64 30 64 C30 64 4 54 4 40 Z" fill="none" stroke="#0f172a" stroke-width="2.5"/>
-              <text x="30" y="46" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" font-style="italic" fill="#0f172a">AG</text>
-            </svg>
+            <img src="/ag-logo.png" alt="AG Logo" style="width:56px;height:56px;object-fit:contain;flex-shrink:0;" />
             <div>
               <div class="title">SALEM ASSEMBLIES OF GOD CHURCH</div>
               <div class="sub">MUTTUMON, KUMBANAD P.O. - 689 547</div>

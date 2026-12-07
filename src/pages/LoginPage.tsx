@@ -29,9 +29,7 @@ export function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="h-12 w-12 rounded-xl bg-indigo-900 text-white flex items-center justify-center mb-4">
-            <Church className="h-6 w-6" />
-          </div>
+          <img src="/ag-logo.png" alt="AG Logo" className="h-16 w-16 object-contain mb-4" />
           <h1 className="text-xl font-bold text-slate-900">Church Financial Management</h1>
           <p className="text-sm text-slate-500 mt-1">Sign in to manage church finances & stewardship</p>
         </div>
