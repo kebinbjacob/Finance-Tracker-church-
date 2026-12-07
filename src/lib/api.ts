@@ -333,6 +333,25 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { fund: data } as T;
   }
 
+  if (cleanPath.startsWith('/ledger/funds/') && !cleanPath.endsWith('/transfer') && method === 'PUT') {
+    const id = cleanPath.split('/')[3];
+    const { data, error } = await supabase
+      .from('funds')
+      .update({
+        name: body.name,
+        code: String(body.code).toUpperCase(),
+        description: body.description || null,
+        is_restricted: Boolean(body.is_restricted),
+        opening_balance: Number(body.opening_balance || 0),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { fund: data } as T;
+  }
+
   if (cleanPath === '/ledger/funds/transfer' && method === 'POST') {
     const churchId = await getChurchId();
     const userId = await ensurePublicUser(churchId);

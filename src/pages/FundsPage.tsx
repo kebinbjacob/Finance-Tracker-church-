@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Wallet, Lock, Unlock, Plus, ArrowLeftRight, AlertCircle, X } from 'lucide-react';
+import { Wallet, Lock, Unlock, Plus, ArrowLeftRight, AlertCircle, X, Pencil } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
 interface Fund {
@@ -19,6 +19,7 @@ export function FundsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [editingFund, setEditingFund] = useState<Fund | null>(null);
   const [showTransfer, setShowTransfer] = useState(false);
 
   const [createForm, setCreateForm] = useState({
@@ -73,6 +74,28 @@ export function FundsPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create fund');
+    }
+  }
+
+  async function handleUpdateFund(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingFund) return;
+    setError('');
+    try {
+      await apiFetch(`/ledger/funds/${editingFund.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: editingFund.name,
+          code: editingFund.code,
+          opening_balance: Number(editingFund.opening_balance || 0),
+          is_restricted: editingFund.is_restricted,
+          description: editingFund.description,
+        }),
+      });
+      setEditingFund(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update fund');
     }
   }
 
@@ -134,12 +157,21 @@ export function FundsPage() {
                 <span className="text-xs font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
                   {f.code}
                 </span>
-                <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${
-                  f.is_restricted ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
-                }`}>
-                  {f.is_restricted ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                  {f.is_restricted ? 'Restricted' : 'Unrestricted'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${
+                    f.is_restricted ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
+                  }`}>
+                    {f.is_restricted ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                    {f.is_restricted ? 'Restricted' : 'Unrestricted'}
+                  </span>
+                  <button
+                    onClick={() => setEditingFund({ ...f })}
+                    className="p-1 text-slate-400 hover:text-indigo-700 rounded"
+                    title="Edit fund"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div>
                 <h3 className="font-semibold text-slate-900 flex items-center gap-2">
@@ -187,6 +219,41 @@ export function FundsPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
                 <button type="submit" className="px-4 py-2 text-sm font-medium bg-indigo-900 hover:bg-indigo-800 text-white rounded-lg">Create Fund</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editingFund && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">Edit Fund</h3>
+              <button onClick={() => setEditingFund(null)} className="p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+            <form onSubmit={handleUpdateFund} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Fund Name *</label>
+                  <input required value={editingFund.name} onChange={(e) => setEditingFund({ ...editingFund, name: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Code *</label>
+                  <input required value={editingFund.code} onChange={(e) => setEditingFund({ ...editingFund, code: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm uppercase" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Opening Balance</label>
+                <input type="number" step="0.01" min="0" value={editingFund.opening_balance} onChange={(e) => setEditingFund({ ...editingFund, opening_balance: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={editingFund.is_restricted} onChange={(e) => setEditingFund({ ...editingFund, is_restricted: e.target.checked })} />
+                Restricted Fund
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingFund(null)} className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                <button type="submit" className="px-4 py-2 text-sm font-medium bg-indigo-900 hover:bg-indigo-800 text-white rounded-lg">Save Changes</button>
               </div>
             </form>
           </div>
