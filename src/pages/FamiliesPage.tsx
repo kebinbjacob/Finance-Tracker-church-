@@ -10,8 +10,10 @@ import {
   Eye,
   CheckCircle2,
   AlertCircle,
+  Printer,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { printChurchReceipt } from '../lib/printReceipt';
 
 interface Family {
   id: string;
@@ -575,11 +577,29 @@ export function FamiliesPage() {
                 ) : (
                   <div className="border border-slate-200 rounded-lg divide-y divide-slate-200 text-xs">
                     {selectedFamily.financialProfile.recentTithePayments.map((p) => (
-                      <div key={p.id} className="p-2.5 flex items-center justify-between">
+                      <div key={p.id} className="p-2.5 flex items-center justify-between gap-2">
                         <span>
                           {p.receipt_number} • {p.payment_date.slice(0, 10)} ({p.payment_method})
                         </span>
-                        <span className="font-semibold text-slate-900">{p.total_amount}</span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold text-slate-900">{p.total_amount}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              printChurchReceipt({
+                                receiptNumber: p.receipt_number,
+                                date: p.payment_date.slice(0, 10),
+                                familyName: selectedFamily.family.family_name,
+                                amount: Number(p.total_amount).toFixed(2),
+                                paymentMethod: p.payment_method,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded"
+                          >
+                            <Printer className="h-3 w-3" />
+                            PDF
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
