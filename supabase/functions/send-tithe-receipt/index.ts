@@ -37,26 +37,10 @@ Deno.serve(async (req) => {
         <div style="padding:12px;background:#ffffff;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fce7f3;border:2px solid #0f172a;border-radius:4px;font-family:Georgia,serif;color:#0f172a;">
             <tr>
-              <td style="padding:18px 20px;border-bottom:2px solid #0f172a;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                  <tr>
-                    <td width="58" valign="middle" style="padding-right:12px;">
-                      <table role="presentation" cellpadding="0" cellspacing="0" style="width:52px;border:2px solid #0f172a;text-align:center;background:#fce7f3;">
-                        <tr>
-                          <td style="font-family:Arial,sans-serif;font-size:6px;font-weight:bold;padding:2px;border-bottom:1.5px solid #0f172a;letter-spacing:0.5px;">ASSEMBLIES OF GOD</td>
-                        </tr>
-                        <tr>
-                          <td style="font-family:Georgia,serif;font-size:20px;font-weight:bold;font-style:italic;padding:4px 0;">AG</td>
-                        </tr>
-                      </table>
-                    </td>
-                    <td valign="middle">
-                      <div style="font-family:Arial,sans-serif;font-size:16px;font-weight:900;line-height:1.2;">SALEM ASSEMBLIES OF GOD CHURCH</div>
-                      <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;margin-top:2px;">MUTTUMON, KUMBANAD P.O. - 689 547</div>
-                      <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;">THIRUVALLA, PATHANAMTHITTA</div>
-                    </td>
-                  </tr>
-                </table>
+              <td style="padding:18px 20px;border-bottom:2px solid #0f172a;text-align:center;">
+                <div style="font-family:Arial,sans-serif;font-size:17px;font-weight:900;line-height:1.2;">SALEM ASSEMBLIES OF GOD CHURCH</div>
+                <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;margin-top:3px;">MUTTUMON, KUMBANAD P.O. - 689 547</div>
+                <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;">THIRUVALLA, PATHANAMTHITTA</div>
               </td>
             </tr>
             <tr>
