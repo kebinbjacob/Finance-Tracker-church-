@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Church, Lock, Mail, AlertCircle } from 'lucide-react';
+import { Church, Lock, Mail, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -9,7 +10,22 @@ export function LoginPage() {
   const [email, setEmail] = useState('admin@gracechurch.org');
   const [password, setPassword] = useState('Admin@123');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  async function handleResetPassword() {
+    setError('');
+    setInfo('');
+    if (!email) {
+      setError('Enter your email address first.');
+      return;
+    }
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (resetErr) setError(resetErr.message);
+    else setInfo('Password reset link sent to your email.');
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,6 +54,12 @@ export function LoginPage() {
           <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
+          </div>
+        )}
+        {info && (
+          <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{info}</span>
           </div>
         )}
 
@@ -79,6 +101,15 @@ export function LoginPage() {
           >
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={handleResetPassword}
+              className="text-xs text-indigo-700 hover:underline font-medium"
+            >
+              Forgot password? Send reset link
+            </button>
+          </div>
         </form>
       </div>
     </div>
