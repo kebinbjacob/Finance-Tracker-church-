@@ -8,7 +8,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  const { to, family_name, church_name, receipt_number, amount, currency, payment_date, payment_method } = await req.json();
+  const { to, family_name, receipt_number, amount, payment_date, payment_method } = await req.json();
   const resendApiKey = Deno.env.get('RESEND_API_KEY');
 
   if (!to) {
@@ -30,21 +30,39 @@ Deno.serve(async (req) => {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: Deno.env.get('RECEIPT_FROM_EMAIL') || 'Church Finance <onboarding@resend.dev>',
+      from: Deno.env.get('RECEIPT_FROM_EMAIL') || 'Salem AG Church <onboarding@resend.dev>',
       to: [to],
-      subject: `Tithe Receipt ${receipt_number} — ${church_name}`,
+      subject: `Receipt ${receipt_number} — SALEM ASSEMBLIES OF GOD CHURCH`,
       html: `
-        <div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
-          <h2 style="color:#312e81;margin:0 0 8px;">${church_name}</h2>
-          <p style="color:#64748b;font-size:14px;margin:0 0 20px;">Official Tithe Receipt</p>
-          <table style="width:100%;font-size:14px;border-collapse:collapse;">
-            <tr><td style="padding:6px 0;color:#64748b;">Receipt #</td><td style="padding:6px 0;font-weight:600;text-align:right;">${receipt_number}</td></tr>
-            <tr><td style="padding:6px 0;color:#64748b;">Family</td><td style="padding:6px 0;font-weight:600;text-align:right;">${family_name}</td></tr>
-            <tr><td style="padding:6px 0;color:#64748b;">Date</td><td style="padding:6px 0;text-align:right;">${payment_date}</td></tr>
-            <tr><td style="padding:6px 0;color:#64748b;">Method</td><td style="padding:6px 0;text-align:right;">${payment_method}</td></tr>
-            <tr style="border-top:1px solid #e2e8f0;"><td style="padding:12px 0 0;font-weight:700;">Amount</td><td style="padding:12px 0 0;font-weight:700;color:#059669;text-align:right;">${currency} ${amount}</td></tr>
-          </table>
-          <p style="color:#64748b;font-size:12px;margin-top:24px;">Thank you for your faithful stewardship.</p>
+        <div style="font-family:Georgia,serif;max-width:600px;margin:auto;padding:28px;background:#fce7f3;border:2px solid #1e293b;border-radius:8px;color:#0f172a;">
+          <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:18px;">
+            <div style="border:2px solid #0f172a;padding:6px 10px;font-weight:bold;font-size:18px;text-align:center;line-height:1.1;">
+              <div style="font-size:7px;letter-spacing:1px;">NIGERIA / AG</div>
+              AG
+            </div>
+            <div>
+              <div style="font-family:Arial,sans-serif;font-size:20px;font-weight:900;letter-spacing:0.5px;">SALEM ASSEMBLIES OF GOD CHURCH</div>
+              <div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;">MUTTUMON, KUMBANAD P.O. - 689 547</div>
+              <div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;">THIRUVALLA, PATHANAMTHITTA</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:Arial,sans-serif;font-size:14px;margin-bottom:18px;">
+            <div><strong>No.</strong> ${receipt_number}</div>
+            <div><strong>Date :</strong> ${payment_date}</div>
+          </div>
+          <p style="font-size:16px;font-style:italic;margin:14px 0;">
+            Received with thanks from <strong style="font-style:normal;border-bottom:1px dotted #0f172a;padding:0 8px;">${family_name}</strong>
+          </p>
+          <p style="font-size:16px;font-style:italic;margin:14px 0;">
+            the sum of Rupees <strong style="font-style:normal;border-bottom:1px dotted #0f172a;padding:0 8px;">₹ ${amount}</strong>
+            <span style="font-size:12px;font-style:normal;color:#475569;">(${payment_method})</span>
+          </p>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:36px;font-family:Arial,sans-serif;">
+            <div style="font-size:22px;font-weight:700;border-bottom:2px solid #0f172a;padding-right:36px;">₹ ${amount}</div>
+            <div style="text-align:center;">
+              <div style="border-top:1.5px solid #0f172a;padding-top:4px;font-size:13px;font-weight:600;">Secretary / Treasurer</div>
+            </div>
+          </div>
         </div>
       `,
     }),
