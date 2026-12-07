@@ -462,7 +462,54 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (cleanPath.startsWith('/offerings/') && cleanPath.endsWith('/verify') && method === 'POST') {
     const id = cleanPath.split('/')[2];
+    const churchId = await getChurchId();
+    const userId = await ensurePublicUser(churchId);
+    const { data: sess } = await supabase
+      .from('offering_sessions')
+      .select('*, offering_collections(*)')
+      .eq('id', id)
+      .single();
+
     await supabase.from('offering_sessions').update({ status: 'posted', verified_at: new Date().toISOString() }).eq('id', id);
+
+    const col = Array.isArray(sess?.offering_collections) ? sess.offering_collections[0] : sess?.offering_collections;
+    if (sess && col) {
+      const { data: cat } = await supabase
+        .from('income_categories')
+        .select('id')
+        .eq('church_id', churchId)
+        .eq('name', 'Sunday Offerings')
+        .maybeSingle();
+
+      if (cat?.id) {
+        await supabase.from('income_transactions').insert({
+          church_id: churchId,
+          income_reference: sess.session_reference,
+          transaction_date: sess.offering_date,
+          source_type: 'offering',
+          income_category_id: cat.id,
+          amount: col.total_amount,
+          payment_method: 'Mixed',
+          financial_account_id: col.financial_account_id,
+          fund_id: col.fund_id,
+          entered_by: userId,
+          remarks: `Sunday Offering: ${sess.service_name}`,
+        });
+      }
+
+      const { data: acc } = await supabase
+        .from('financial_accounts')
+        .select('current_balance')
+        .eq('id', col.financial_account_id)
+        .maybeSingle();
+      if (acc) {
+        await supabase
+          .from('financial_accounts')
+          .update({ current_balance: Number(acc.current_balance || 0) + Number(col.total_amount) })
+          .eq('id', col.financial_account_id);
+      }
+    }
+
     return { message: 'Offering verified and posted' } as T;
   }
 
