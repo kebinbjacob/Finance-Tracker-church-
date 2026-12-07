@@ -167,10 +167,11 @@ export function TithePage() {
   };
 
   function exportTitheExcel() {
-    const header = ['Family Code', 'Family Name', ...MONTHS];
+    const header = ['Family Code', 'Family Name', 'Family Head', ...MONTHS];
     const lines = rows.map((r) => [
       r.family_code,
       `"${r.family_name.replace(/"/g, '""')}"`,
+      `"${r.head_name.replace(/"/g, '""')}"`,
       ...r.months.map((m) => (m.status === 'pending' ? 'Pending' : `${m.status} (${m.amount})`)),
     ].join(','));
     const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -304,6 +305,7 @@ export function TithePage() {
                     <td className="py-2.5 px-3 font-medium text-slate-900 sticky left-0 bg-white whitespace-nowrap">
                       <div className="text-xs font-mono text-indigo-700">{row.family_code}</div>
                       <div>{row.family_name}</div>
+                      <div className="text-[11px] text-slate-500 font-normal">{row.head_name}</div>
                     </td>
                     {row.months.map((cell) => (
                       <td key={cell.tithe_period_id} className="py-2 px-1.5 text-center">
