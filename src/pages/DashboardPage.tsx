@@ -8,6 +8,7 @@ import {
   HeartHandshake,
   Gift,
   Scale,
+  Clock,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
@@ -27,18 +28,42 @@ interface Summary {
   otherDonations: string;
 }
 
+interface IncomeRow {
+  id: string;
+  income_reference: string;
+  transaction_date: string;
+  source_type: string;
+  amount: string;
+  payment_method: string;
+}
+
+interface ExpenseRow {
+  id: string;
+  expense_code: string;
+  expense_date: string;
+  vendor_or_recipient: string;
+  amount: string;
+  status: string;
+}
+
 export function DashboardPage() {
   const [church, setChurch] = useState<ChurchInfo | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [recentIncome, setRecentIncome] = useState<IncomeRow[]>([]);
+  const [pendingExpenses, setPendingExpenses] = useState<ExpenseRow[]>([]);
 
   useEffect(() => {
     Promise.all([
-      apiFetch<{ church: ChurchInfo }>('/church'),
+      apiFetch<{ church: ChurchInfo | null }>('/church'),
       apiFetch<Summary>('/reports/summary'),
+      apiFetch<{ income: IncomeRow[] }>('/donations/income-register'),
+      apiFetch<{ expenses: ExpenseRow[] }>('/expenses?status=pending_approval'),
     ])
-      .then(([cRes, sRes]) => {
+      .then(([cRes, sRes, iRes, eRes]) => {
         setChurch(cRes.church);
         setSummary(sRes);
+        setRecentIncome((iRes.income || []).slice(0, 5));
+        setPendingExpenses((eRes.expenses || []).slice(0, 5));
       })
       .catch(() => {});
   }, []);
@@ -55,6 +80,11 @@ export function DashboardPage() {
     { label: 'Sunday Offering Collection', value: `${currency} ${summary?.sundayOffering || '0.00'}`, icon: HeartHandshake, color: 'text-indigo-600 bg-indigo-50' },
     { label: 'Other Donations', value: `${currency} ${summary?.otherDonations || '0.00'}`, icon: Gift, color: 'text-amber-600 bg-amber-50' },
   ];
+
+  const totalIncNum = Number(summary?.totalIncome || 0) || 1;
+  const tithePct = Math.round((Number(summary?.monthlyTithe || 0) / totalIncNum) * 100);
+  const offeringPct = Math.round((Number(summary?.sundayOffering || 0) / totalIncNum) * 100);
+  const donationPct = Math.round((Number(summary?.otherDonations || 0) / totalIncNum) * 100);
 
   return (
     <div className="space-y-6">
@@ -83,6 +113,83 @@ export function DashboardPage() {
             </div>
           );
         })}
+      </div>
+
+      {/* Income Breakdown & Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-slate-800">Income Breakdown</h3>
+          <div className="space-y-3">
+            <div>
+              <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                <span>Monthly Tithe</span>
+                <span>{tithePct}%</span>
+              </div>
+              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${tithePct}%` }} />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                <span>Sunday Offerings</span>
+                <span>{offeringPct}%</span>
+              </div>
+              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${offeringPct}%` }} />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                <span>Donations & Contributions</span>
+                <span>{donationPct}%</span>
+              </div>
+              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-full bg-amber-500 rounded-full" style={{ width: `${donationPct}%` }} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-800">Recent Income</h3>
+          {recentIncome.length === 0 ? (
+            <p className="text-xs text-slate-500 py-4">No income transactions recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs">
+              {recentIncome.map((r) => (
+                <div key={r.id} className="py-2.5 flex items-center justify-between">
+                  <div>
+                    <p className="font-mono font-semibold text-indigo-700">{r.income_reference}</p>
+                    <p className="text-slate-500 capitalize">{r.source_type} • {r.transaction_date.slice(0, 10)}</p>
+                  </div>
+                  <span className="font-semibold text-emerald-700">+{currency} {r.amount}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+            <Clock className="h-4 w-4 text-amber-500" />
+            Pending Expense Approvals
+          </h3>
+          {pendingExpenses.length === 0 ? (
+            <p className="text-xs text-slate-500 py-4">No expenses pending approval.</p>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs">
+              {pendingExpenses.map((e) => (
+                <div key={e.id} className="py-2.5 flex items-center justify-between">
+                  <div>
+                    <p className="font-mono font-semibold text-slate-800">{e.expense_code}</p>
+                    <p className="text-slate-500">{e.vendor_or_recipient}</p>
+                  </div>
+                  <span className="font-semibold text-amber-700">{currency} {e.amount}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
