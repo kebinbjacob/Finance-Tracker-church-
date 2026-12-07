@@ -16,6 +16,12 @@ async function buildReceiptPdfBase64(opts: {
   const black = rgb(0, 0, 0);
   page.drawRectangle({ x: 18, y: 18, width: 559, height: 304, borderColor: black, borderWidth: 2, color: rgb(1, 1, 1) });
 
+  // AG Shield Logo
+  page.drawRectangle({ x: 34, y: 294, width: 46, height: 11, borderColor: black, borderWidth: 1.5 });
+  page.drawText('ASSEMBLIES OF GOD', { x: 36, y: 297, size: 4.2, font: bold, color: black });
+  page.drawRectangle({ x: 34, y: 254, width: 46, height: 38, borderColor: black, borderWidth: 1.5 });
+  page.drawText('AG', { x: 43, y: 265, size: 18, font: italic, color: black });
+
   page.drawText('SALEM ASSEMBLIES OF GOD CHURCH', { x: 115, y: 288, size: 16, font: bold, color: black });
   page.drawText('MUTTUMON, KUMBANAD P.O. - 689 547', { x: 175, y: 270, size: 10, font: bold, color: black });
   page.drawText('THIRUVALLA, PATHANAMTHITTA', { x: 200, y: 256, size: 10, font: bold, color: black });
