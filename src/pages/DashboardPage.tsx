@@ -10,6 +10,7 @@ import {
   Scale,
   Clock,
 } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { apiFetch } from '../lib/api';
 
 interface ChurchInfo {
@@ -116,6 +117,27 @@ export function DashboardPage() {
       </div>
 
       {/* Income Breakdown & Recent Activity */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <h3 className="text-sm font-semibold text-slate-800 mb-4">Financial Overview (Income vs Expenses)</h3>
+        <div className="h-56 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={[
+                { name: 'Tithes', amount: Number(summary?.monthlyTithe || 0) },
+                { name: 'Offerings', amount: Number(summary?.sundayOffering || 0) },
+                { name: 'Donations', amount: Number(summary?.otherDonations || 0) },
+                { name: 'Expenses', amount: Number(summary?.totalExpenses || 0) },
+              ]}
+            >
+              <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
+              <Tooltip />
+              <Bar dataKey="amount" fill="#312e81" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
           <h3 className="text-sm font-semibold text-slate-800">Income Breakdown</h3>
