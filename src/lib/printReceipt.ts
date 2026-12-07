@@ -16,8 +16,10 @@ export function printChurchReceipt(opts: {
         <style>
           body { font-family: Georgia, serif; margin: 24px; background: #fff; }
           .receipt {
-            max-width: 640px; margin: auto; padding: 28px;
-            background: #fce7f3; border: 2px solid #0f172a; border-radius: 8px; color: #0f172a;
+            width: 680px; height: 380px; box-sizing: border-box;
+            margin: auto; padding: 28px 32px;
+            display: flex; flex-direction: column; justify-content: space-between;
+            background: #fce7f3; border: 2px solid #0f172a; border-radius: 4px; color: #0f172a;
           }
           .header { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 18px; }
           .title { font-family: Arial, sans-serif; font-size: 20px; font-weight: 900; letter-spacing: 0.5px; }
@@ -28,6 +30,7 @@ export function printChurchReceipt(opts: {
           .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 36px; font-family: Arial, sans-serif; }
           .amt { font-size: 22px; font-weight: 700; border-bottom: 2px solid #0f172a; padding-right: 36px; }
           .sig { border-top: 1.5px solid #0f172a; padding-top: 4px; font-size: 13px; font-weight: 600; text-align: center; }
+          @page { size: A5 landscape; margin: 10mm; }
           @media print { body { margin: 0; } }
         </style>
       </head>
@@ -54,7 +57,7 @@ export function printChurchReceipt(opts: {
           <p class="line">the sum of Rupees <span class="val">₹ ${opts.amount}</span> <span style="font-size:12px;font-style:normal;">(${opts.paymentMethod})</span></p>
           <div class="footer">
             <div class="amt">₹ ${opts.amount}</div>
-            <div class="sig">Secretary / Treasurer</div>
+            <div class="sig">System Generated — No Signature Needed</div>
           </div>
         </div>
         <script>window.onload = () => { window.print(); };</script>

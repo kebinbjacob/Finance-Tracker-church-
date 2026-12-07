@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
           <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:36px;font-family:Arial,sans-serif;">
             <div style="font-size:22px;font-weight:700;border-bottom:2px solid #0f172a;padding-right:36px;">₹ ${amount}</div>
             <div style="text-align:center;">
-              <div style="border-top:1.5px solid #0f172a;padding-top:4px;font-size:13px;font-weight:600;">Secretary / Treasurer</div>
+              <div style="border-top:1.5px solid #0f172a;padding-top:4px;font-size:12px;font-weight:600;">System Generated — No Signature Needed</div>
             </div>
           </div>
         </div>
