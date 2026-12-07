@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
       subject: `Receipt ${receipt_number} — SALEM ASSEMBLIES OF GOD CHURCH`,
       html: `
         <div style="padding:12px;background:#ffffff;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fce7f3;border:2px solid #0f172a;border-radius:4px;font-family:Georgia,serif;color:#0f172a;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:2px solid #000000;border-radius:4px;font-family:Georgia,serif;color:#000000;">
             <tr>
               <td style="padding:18px 20px;border-bottom:2px solid #0f172a;text-align:center;">
                 <div style="font-family:Arial,sans-serif;font-size:17px;font-weight:900;line-height:1.2;">SALEM ASSEMBLIES OF GOD CHURCH</div>

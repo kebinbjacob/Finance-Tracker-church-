@@ -19,7 +19,7 @@ export function printChurchReceipt(opts: {
             width: 680px; height: 380px; box-sizing: border-box;
             margin: auto; padding: 28px 32px;
             display: flex; flex-direction: column; justify-content: space-between;
-            background: #fce7f3; border: 2px solid #0f172a; border-radius: 4px; color: #0f172a;
+            background: #ffffff; border: 2px solid #000000; border-radius: 4px; color: #000000;
           }
           .header { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 18px; }
           .title { font-family: Arial, sans-serif; font-size: 20px; font-weight: 900; letter-spacing: 0.5px; }
