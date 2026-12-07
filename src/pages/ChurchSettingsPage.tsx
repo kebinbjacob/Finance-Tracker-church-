@@ -33,9 +33,10 @@ export function ChurchSettingsPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
-    apiFetch<{ church: Partial<ChurchForm> }>('/church')
+    apiFetch<{ church: Partial<ChurchForm> | null }>('/church')
       .then((res) => {
         const c = res.church;
+        if (!c) return;
         setForm({
           name: c.name || '',
           address: c.address || '',
