@@ -19,14 +19,31 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function mapSupabaseUser(sbUser: { id: string; email?: string; user_metadata?: Record<string, unknown> }): User {
+async function resolveUserFromDb(sbUser: {
+  id: string;
+  email?: string;
+  user_metadata?: Record<string, unknown>;
+}): Promise<User> {
   const meta = sbUser.user_metadata || {};
+  const email = sbUser.email || '';
+
+  const { data: dbUser } = await supabase
+    .from('users')
+    .select('church_id, full_name, is_active, roles(name)')
+    .eq('email', email)
+    .maybeSingle();
+
+  const roleName =
+    (dbUser?.roles as { name?: string } | null)?.name ||
+    (meta.role as string) ||
+    'Viewer';
+
   return {
     id: sbUser.id,
-    churchId: String(meta.church_id || 'default'),
-    email: sbUser.email || '',
-    fullName: String(meta.full_name || sbUser.email || 'User'),
-    role: String(meta.role || 'Super Admin'),
+    churchId: dbUser?.church_id || String(meta.church_id || 'default'),
+    email,
+    fullName: dbUser?.full_name || String(meta.full_name || email || 'User'),
+    role: roleName,
     permissions: Array.isArray(meta.permissions) ? (meta.permissions as string[]) : [],
   };
 }
@@ -36,15 +53,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       if (data.session?.user) {
-        setUser(mapSupabaseUser(data.session.user));
+        const resolved = await resolveUserFromDb(data.session.user);
+        setUser(resolved);
       }
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ? mapSupabaseUser(session.user) : null);
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        const resolved = await resolveUserFromDb(session.user);
+        setUser(resolved);
+      } else {
+        setUser(null);
+      }
     });
 
     return () => {
@@ -56,7 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw new Error(error.message);
     if (data.user) {
-      setUser(mapSupabaseUser(data.user));
+      const resolved = await resolveUserFromDb(data.user);
+      setUser(resolved);
     }
   }
 
