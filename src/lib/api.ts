@@ -217,17 +217,66 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { logs: data || [] } as T;
   }
 
-  if (cleanPath === '/users') {
+  if (cleanPath === '/users' && method === 'GET') {
     const churchId = await getChurchId();
-    const [uRes, rRes] = await Promise.all([
-      supabase.from('users').select('*, roles(name)').eq('church_id', churchId),
-      supabase.from('roles').select('*').eq('church_id', churchId),
+    const [uRes, rRes, pRes, rpRes] = await Promise.all([
+      supabase.from('users').select('*, roles(name)').eq('church_id', churchId).order('created_at'),
+      supabase.from('roles').select('*').eq('church_id', churchId).order('name'),
+      supabase.from('permissions').select('*').order('module, code'),
+      supabase.from('role_permissions').select('*'),
     ]);
     const users = (uRes.data || []).map((u: Record<string, unknown>) => ({
       ...u,
       role_name: (u.roles as { name?: string } | null)?.name || 'User',
     }));
-    return { users, roles: rRes.data || [] } as T;
+    const rpList = rpRes.data || [];
+    const roles = (rRes.data || []).map((r: Record<string, unknown>) => ({
+      ...r,
+      permission_ids: rpList.filter((rp) => rp.role_id === r.id).map((rp) => rp.permission_id),
+    }));
+    return { users, roles, permissions: pRes.data || [] } as T;
+  }
+
+  if (cleanPath === '/users' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { data, error } = await supabase
+      .from('users')
+      .insert({
+        church_id: churchId,
+        email: body.email,
+        full_name: body.full_name,
+        role_id: body.role_id,
+        password_hash: 'supabase-auth',
+        is_active: true,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { user: data } as T;
+  }
+
+  if (cleanPath.startsWith('/users/') && !cleanPath.includes('/roles/') && method === 'PUT') {
+    const id = cleanPath.split('/')[2];
+    const { data, error } = await supabase
+      .from('users')
+      .update({ ...body, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { user: data } as T;
+  }
+
+  if (cleanPath.startsWith('/users/roles/') && cleanPath.endsWith('/permissions') && method === 'PUT') {
+    const roleId = cleanPath.split('/')[3];
+    const permissionIds: string[] = body.permission_ids || [];
+    await supabase.from('role_permissions').delete().eq('role_id', roleId);
+    if (permissionIds.length > 0) {
+      await supabase.from('role_permissions').insert(
+        permissionIds.map((pid) => ({ role_id: roleId, permission_id: pid }))
+      );
+    }
+    return { message: 'Permissions updated' } as T;
   }
 
   // Fallback for other list endpoints
