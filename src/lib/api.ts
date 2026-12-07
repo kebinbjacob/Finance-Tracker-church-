@@ -290,11 +290,76 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     return { message: 'Permissions updated' } as T;
   }
 
-  // Fallback for other list endpoints
-  if (cleanPath === '/ledger/funds') {
+  if (cleanPath === '/ledger/funds' && method === 'GET') {
     const churchId = await getChurchId();
-    const { data } = await supabase.from('funds').select('*').eq('church_id', churchId).order('code');
-    return { funds: (data || []).map((f) => ({ ...f, total_income: '0.00', total_expense: '0.00', current_balance: f.opening_balance })) } as T;
+    const [{ data: funds }, { data: inc }, { data: exp }, { data: ftx }] = await Promise.all([
+      supabase.from('funds').select('*').eq('church_id', churchId).order('code'),
+      supabase.from('income_transactions').select('fund_id, amount').eq('church_id', churchId).eq('status', 'posted'),
+      supabase.from('expenses').select('fund_id, amount').eq('church_id', churchId).eq('status', 'paid'),
+      supabase.from('fund_transactions').select('fund_id, transaction_type, amount').eq('church_id', churchId),
+    ]);
+    return {
+      funds: (funds || []).map((f) => {
+        const totalIncome = (inc || []).filter((i) => i.fund_id === f.id).reduce((s, i) => s + Number(i.amount), 0);
+        const totalExpense = (exp || []).filter((e) => e.fund_id === f.id).reduce((s, e) => s + Number(e.amount), 0);
+        const transferIn = (ftx || []).filter((t) => t.fund_id === f.id && t.transaction_type === 'transfer_in').reduce((s, t) => s + Number(t.amount), 0);
+        const transferOut = (ftx || []).filter((t) => t.fund_id === f.id && t.transaction_type === 'transfer_out').reduce((s, t) => s + Number(t.amount), 0);
+        const current = Number(f.opening_balance || 0) + totalIncome - totalExpense + transferIn - transferOut;
+        return {
+          ...f,
+          total_income: totalIncome.toFixed(2),
+          total_expense: totalExpense.toFixed(2),
+          current_balance: current.toFixed(2),
+        };
+      }),
+    } as T;
+  }
+
+  if (cleanPath === '/ledger/funds' && method === 'POST') {
+    const churchId = await getChurchId();
+    const { data, error } = await supabase
+      .from('funds')
+      .insert({
+        church_id: churchId,
+        name: body.name,
+        code: String(body.code).toUpperCase(),
+        description: body.description || null,
+        is_restricted: Boolean(body.is_restricted),
+        opening_balance: Number(body.opening_balance || 0),
+      })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { fund: data } as T;
+  }
+
+  if (cleanPath === '/ledger/funds/transfer' && method === 'POST') {
+    const churchId = await getChurchId();
+    const userId = await ensurePublicUser(churchId);
+    const { from_fund_id, to_fund_id, amount, transfer_date, description } = body;
+    if (from_fund_id === to_fund_id) throw new Error('Source and destination funds must be different');
+    const { error } = await supabase.from('fund_transactions').insert([
+      {
+        church_id: churchId,
+        fund_id: from_fund_id,
+        transaction_type: 'transfer_out',
+        amount: Number(amount),
+        transaction_date: transfer_date,
+        description: description || 'Fund transfer out',
+        created_by: userId,
+      },
+      {
+        church_id: churchId,
+        fund_id: to_fund_id,
+        transaction_type: 'transfer_in',
+        amount: Number(amount),
+        transaction_date: transfer_date,
+        description: description || 'Fund transfer in',
+        created_by: userId,
+      },
+    ]);
+    if (error) throw new Error(error.message);
+    return { message: 'Fund transfer recorded' } as T;
   }
 
   if (cleanPath === '/ledger/accounts') {
